@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mailops — move your domain and mail, safely</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:#0d1117; color:#e6edf3; line-height:1.55; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 1.25rem 4rem; }
+  header { padding: 3.5rem 0 1.5rem; text-align: center; }
+  .badge { display:inline-block; border:1px solid #30363d; border-radius:999px; padding:.15rem .8rem; font-size:.8rem; color:#7ee787; margin-bottom:1rem; }
+  h1 { font-size: clamp(1.9rem, 4.5vw, 3rem); line-height:1.15; margin:.2rem 0 .8rem; }
+  h1 .accent { color:#3fb950; }
+  .sub { color:#9fb0c3; font-size:1.12rem; max-width:44rem; margin:0 auto 1.6rem; }
+  .cta { display:flex; gap:.75rem; justify-content:center; flex-wrap:wrap; }
+  button { font: inherit; font-weight:600; border-radius:8px; border:1px solid #30363d; background:#21262d; color:#e6edf3; padding:.65rem 1.3rem; cursor:pointer; }
+  button.primary { background:#238636; border-color:#2ea043; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button:not(:disabled):hover { filter:brightness(1.15); }
+  section { margin-top:3rem; }
+  h2 { font-size:1.5rem; margin-bottom:.6rem; }
+  .lede { color:#9fb0c3; max-width:46rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1rem; margin-top:1.2rem; }
+  .card { background:#161b22; border:1px solid #30363d; border-radius:12px; padding:1.1rem 1.2rem; }
+  .card h3 { margin:.1rem 0 .5rem; font-size:1.05rem; }
+  .card p { margin:.2rem 0; color:#9fb0c3; font-size:.95rem; }
+  .steps { counter-reset: step; }
+  .steps .card::before { counter-increment: step; content: counter(step); display:inline-flex; width:1.6rem; height:1.6rem; border-radius:50%; background:#238636; color:#fff; align-items:center; justify-content:center; font-weight:700; font-size:.9rem; margin-bottom:.6rem; }
+  .terminal { background:#010409; border:1px solid #30363d; border-radius:12px; overflow:hidden; }
+  .terminal .bar { background:#161b22; padding:.5rem 1rem; font-size:.8rem; color:#9fb0c3; border-bottom:1px solid #30363d; }
+  .terminal pre { margin:0; padding:1rem 1.2rem; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:.86rem; line-height:1.5; min-height:16rem; overflow-x:auto; white-space:pre; }
+  .terminal .ok { color:#3fb950; } .terminal .dim { color:#8b949e; } .terminal .cmd { color:#e6edf3; }
+  .demo-grid { display:grid; grid-template-columns:1fr 320px; gap:1.2rem; align-items:start; }
+  @media (max-width: 860px) { .demo-grid { grid-template-columns: 1fr; } }
+  #qr { background:#fff; border-radius:12px; padding:14px; min-height:300px; display:flex; align-items:center; justify-content:center; }
+  #qr svg { width:100%; max-width:272px; height:auto; }
+  #qr .placeholder { color:#57606a; text-align:center; padding:2rem 1rem; }
+  .fineprint { color:#8b949e; font-size:.85rem; }
+  footer { margin-top:4rem; border-top:1px solid #21262d; padding-top:1.2rem; color:#8b949e; font-size:.9rem; }
+  footer a, a { color:#58a6ff; }
+  code { background:#161b22; border:1px solid #30363d; border-radius:6px; padding:.05rem .4rem; font-size:.9em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="badge">Demo — simulated pairing · no real credentials</div>
+    <h1>Move your domain and mail <span class="accent">without betting the business</span> on one provider.</h1>
+    <p class="sub">mailops rehearses the whole cutover first — dry-run diff, 300-second prestage, overlap,
+    flip, verify, rollback — and lets you approve it from your phone with a QR scan.
+    If anything looks wrong, rolling back takes minutes, not days.</p>
+    <div class="cta">
+      <button class="primary" id="launchBtn">Launch demo</button>
+      <button id="rehearsalBtn" disabled>Run sandbox rehearsal (simulated)</button>
+    </div>
+    <p class="fineprint">This demo page runs locally against the mailops demo server. It uses the real
+    pairing primitives (one-time codes, QR connect, single-use redeem) against a throwaway demo
+    session — no provider accounts, no DNS changes, no stored secrets.</p>
+  </header>
+
+  <div class="demo-grid">
+    <div class="terminal" aria-live="polite">
+      <div class="bar">terminal — mailops (demo session)</div>
+      <pre id="term"><span class="dim">$ mailops sandbox rehearsal</span>
+<span class="dim">Press “Launch demo”, scan the QR with your phone (or open the link), then watch here.</span></pre>
+    </div>
+    <div>
+      <div id="qr"><div class="placeholder">Your pairing QR will appear here.<br>Scan it with your phone camera.</div></div>
+      <p class="fineprint" id="qrHint">In production (`mailops auth --remote`) the QR carries the
+      OpenCode-format pairing payload `{code, urls}`; this demo encodes the connect URL so any
+      phone camera can open it. Same one-time-code primitive underneath.</p>
+      <p class="fineprint" id="lanHint" hidden>You're viewing this page on the PC itself: click the
+      approval link under the QR to simulate the phone — or reopen this page via your PC's LAN IP
+      (server started with <code>--host 0.0.0.0</code>) to scan the QR with a real phone.</p>
+      <button id="phoneApproveBtn" hidden>Simulate phone approval</button>
+    </div>
+  </div>
+
+  <section>
+    <h2>The problem</h2>
+    <p class="lede">Most small firms buy their domain, DNS and email as one bundle-priced package inside a
+    subscription. When that subscription lapses, gets suspended, or simply has a bad day, registration,
+    name resolution and inbound mail are exposed together. Moving mail safely is a sequence — lower the
+    TTLs, overlap the providers, align SPF/DKIM/DMARC, flip, verify, and be able to roll back — that today
+    lives in blog posts, scripts and checklists each operator re-derives under pressure.</p>
+  </section>
+
+  <section>
+    <h2>How mailops runs a cutover</h2>
+    <div class="grid steps">
+      <div class="card"><h3>Rehearse</h3><p><code>plan</code> shows a dry-run diff before anything changes.
+      <code>--dev</code> rehearses the approval ceremony itself with a fake client — nothing sent, nothing stored.</p></div>
+      <div class="card"><h3>Prestage</h3><p>TTLs drop to 300s and both mail providers accept mail during overlap,
+      so the flip is minutes-propagating and instantly reversible.</p></div>
+      <div class="card"><h3>Approve &amp; flip</h3><p>Scan the QR from your phone, confirm provider, scope and expiry,
+      tap your passkey. The flip runs behind a typed confirmation — never on a timer.</p></div>
+      <div class="card"><h3>Verify &amp; roll back</h3><p>MX/SPF/DKIM/DMARC probes report pass/fail in plain language.
+      Rollback is the same path in reverse.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Who it's for</h2>
+    <div class="grid">
+      <div class="card"><h3>Small-business owners</h3><p>Your domain and email stop depending on one subscription
+      surviving. Guided steps, plain-language checks, a rollback you can explain in one sentence.</p></div>
+      <div class="card"><h3>Agencies &amp; IT teams</h3><p>The same rehearsed procedure for every client or school:
+      per-client secrets in your GitHub, multi-target DNS, one-command revoke.</p></div>
+      <div class="card"><h3>Evaluators</h3><p>Every claim traces to an artefact: ADRs for each decision, a changelog
+      from day one, screenshot evidence, and test suites you can re-run locally.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Guardrails</h2>
+    <div class="grid">
+      <div class="card"><h3>Dry-run by default</h3><p>Nothing applies without explicit intent. Typed confirmations
+      (`PRESTAGE`, `FLIP`, `ROLLBACK`, `REPLAY`) stand between intention and effect.</p></div>
+      <div class="card"><h3>Secrets never in the repo</h3><p>Scoped, expiring provider tokens are stored as GitHub
+      Secrets via stdin — never printed, never in argv, never committed.</p></div>
+      <div class="card"><h3>Short-lived pairing</h3><p>One-time codes live five minutes and work once. Sessions die
+      when the broker secret rotates; provider tokens die when you revoke them.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Public demo shell — simulated pairing only. No backend, no credentials, nothing to connect to beyond this page.</p>
+    <p>mailops — rehearsed, reversible domain &amp; mail cutover. Local-first; the broker is mandatory only
+    when approval happens remotely (ADR-014).</p>
+  </footer>
+</div>
+
+<script type="module">
+import { renderSVG } from "./uqr.mjs";
+
+const term = document.getElementById("term");
+const qrBox = document.getElementById("qr");
+const launchBtn = document.getElementById("launchBtn");
+const rehearsalBtn = document.getElementById("rehearsalBtn");
+let pollTimer = null;
+
+function append(text, cls) {
+  const span = document.createElement("span");
+  if (cls) span.className = cls;
+  span.textContent = text + "\n";
+  term.appendChild(span);
+  term.scrollTop = term.scrollHeight;
+}
+
+launchBtn.addEventListener("click", async () => {
+  launchBtn.disabled = true;
+  append("$ mailops auth cloudflare --remote", "cmd");
+  append("  Open a link to connect. Links work once and expire in 5 minutes.");
+  try {
+    const res = await fetch("/demo/start", { method: "POST" });
+    if (!res.ok) throw new Error("demo start returned " + res.status);
+    const data = await res.json();
+    qrBox.innerHTML = renderSVG(data.approvalUrl, { ecc: "L", border: 2 });
+    append("  " + data.approvalUrl);
+    append("  Scan the QR with your phone — or open the link on this device to simulate the phone.", "dim");
+    append("  Waiting for approval…", "dim");
+    pollTimer = setInterval(async () => {
+      try {
+        const statusRes = await fetch("/demo/status");
+        const status = await statusRes.json();
+        if (status.approved) {
+          clearInterval(pollTimer);
+          append("✓ paired (demo session " + (status.codePrefix || "") + "…) — approval received.", "ok");
+          append("  Token would now be verified and stored as a GitHub secret (skipped in demo).", "dim");
+          rehearsalBtn.disabled = false;
+        }
+      } catch (e) { /* keep polling */ }
+    }, 1200);
+  } catch (e) {
+    // Static hosting (e.g. GitHub Pages): no backend reachable — simulated
+    // pairing mode, labelled as such. Same code shape, generated locally.
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const code = btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+    const approvalUrl = location.origin + "/auth/connect/" + code;
+    qrBox.innerHTML = renderSVG(approvalUrl, { ecc: "L", border: 2 });
+    append("  " + approvalUrl);
+    append("  No demo backend reachable — SIMULATED pairing mode (static hosting).", "dim");
+    append("  Scan the QR just to see it, then use the button below to simulate the phone tap.", "dim");
+    const btn = document.getElementById("phoneApproveBtn");
+    btn.hidden = false;
+    btn.onclick = () => {
+      btn.disabled = true;
+      btn.hidden = true;
+      append("✓ paired (simulated section) — approval received.", "ok");
+      append("  Token would now be verified and stored as a GitHub secret (skipped in demo).", "dim");
+      rehearsalBtn.disabled = false;
+    };
+  }
+});
+
+rehearsalBtn.addEventListener("click", async () => {
+  rehearsalBtn.disabled = true;
+  const steps = [
+    ["$ mailops sandbox rehearsal", "cmd"],
+    ["  prestage: creates=4 updates=2 deletes=0 records=6", ""],
+    ["  flip: creates=2 updates=3 deletes=1 records=6", ""],
+    ["  verify-flip: PASS", "ok"],
+    ["  rollback: creates=1 updates=3 deletes=2 records=6", ""],
+    ["  verify-rollback: PASS", "ok"],
+    ["sandbox rehearsal: PASS (simulated in browser — run `mailops sandbox rehearsal` locally for the real offline engine)", "ok"],
+  ];
+  for (const [text, cls] of steps) {
+    append(text, cls);
+    await new Promise(r => setTimeout(r, 650));
+  }
+});
+
+if (["127.0.0.1", "localhost", "::1"].includes(location.hostname)) {
+  document.getElementById("lanHint").hidden = false;
+}
+</script>
+</body>
+</html>
